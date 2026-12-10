@@ -1,0 +1,34 @@
+# Whole application:  docker compose up --build      then open http://localhost:8088
+# Settings live in the one file .env next to this one.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gs-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gs_pass}
+      POSTGRES_DB: godavari
+    ports: ["${DB_PORT:-54329}:5432"]
+    volumes: [gs_pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gs -d godavari"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    container_name: gs-app
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://gs:${POSTGRES_PASSWORD:-gs_pass}@db:5432/godavari
+      DATA_MODE: ${DATA_MODE:-demo}
+      SECRET_KEY: ${SECRET_KEY:-change-me}
+      SHOW_SAMPLE_LOGINS: ${SHOW_SAMPLE_LOGINS:-true}
+      INGEST_KEY: ${INGEST_KEY:-}
+    ports: ["${APP_PORT:-8088}:8000"]
+
+volumes:
+  gs_pgdata:

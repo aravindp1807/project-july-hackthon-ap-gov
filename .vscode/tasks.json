@@ -1,0 +1,5 @@
+{ "version": "2.0.0", "tasks": [
+  { "label": "Database: start (docker)", "type": "shell", "command": "docker compose up -d db" },
+  { "label": "Backend: run", "type": "shell", "command": "python main.py", "options": { "cwd": "${workspaceFolder}/backend" }, "isBackground": true },
+  { "label": "Frontend: dev", "type": "shell", "command": "npm run dev", "options": { "cwd": "${workspaceFolder}/frontend" }, "isBackground": true }
+] }
