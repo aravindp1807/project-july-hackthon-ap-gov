@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { api } from '../lib/api.js';
+import { useAuth } from '../context/Auth.jsx';
 import { useData } from '../context/Data.jsx';
 import { useI18n } from '../context/I18n.jsx';
 import { LEVELS, fmt } from '../lib/density.js';
@@ -10,8 +11,12 @@ import ParkingPanel from '../components/ParkingPanel.jsx';
 import CctvModal from '../components/CctvModal.jsx';
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const { data, thresholds, demoMode, reload } = useData();
   const { t } = useI18n();
+  const canAck = ['admin', 'police', 'medical'].includes(user?.role);
+  const canEditParking = user?.role === 'admin';
+  const canViewCameras = user?.role !== 'user';
   const [sel, setSel] = useState(null);
   const [cam, setCam] = useState(null);
   const g = data.ghats, ghat = g.find((x) => x.id === sel);
@@ -38,19 +43,19 @@ export default function Dashboard() {
     <div className="page">
       <div className="cards">{cards.map(([l, v, s, c]) => <div key={l} className={'stat ' + (c || '')}><span>{l}</span><b>{v}</b><small>{s}</small></div>)}</div>
       <div className="grid2">
-        <div className="mapbox"><MapView ghats={g} hospitals={data.hospitals} facilities={data.facilities} helpCentres={data.help_centres} cameras={data.cameras || []} parkingBlocks={data.parking_blocks || []} ambulances={data.ambulances}
-          traffic={data.traffic_reports} thresholds={thresholds} selectedId={sel} onSelectGhat={setSel} onSelectCamera={setCam} /></div>
+        <div className="mapbox"><MapView ghats={g} hospitals={data.hospitals} facilities={data.facilities} helpCentres={data.help_centres} cameras={canViewCameras ? (data.cameras || []) : []} parkingBlocks={data.parking_blocks || []} ambulances={data.ambulances}
+          traffic={data.traffic_reports} thresholds={thresholds} selectedId={sel} onSelectGhat={setSel} onSelectCamera={canViewCameras ? setCam : undefined} showCameras={canViewCameras} /></div>
         <div className="side">
           <GhatPanel ghat={ghat} thresholds={thresholds} />
-          <CctvPanel cameras={data.cameras || []} onSelectCamera={setCam} />
-          <ParkingPanel blocks={data.parking_blocks || []} onReload={reload} />
+          {canViewCameras && <CctvPanel cameras={data.cameras || []} onSelectCamera={setCam} />}
+          <ParkingPanel blocks={data.parking_blocks || []} onReload={reload} canEdit={canEditParking} />
           <div className="card">
             <h3>{t('activeAlerts')}</h3>
             {alerts.length === 0 && <p className="muted">No active alerts.</p>}
             {alerts.map((n) => (
               <div key={n.id} className="alert" style={{ borderLeftColor: LEVELS[n.level]?.color }}>
                 <b>{n.title}</b>{n.is_demo && <span className="tag demo">DEMO</span>}<br /><small>{n.body} · {new Date(n.created_at).toLocaleTimeString()}</small>
-                <button onClick={() => ack(n.id)}>Acknowledge</button>
+                {canAck && <button onClick={() => ack(n.id)}>Acknowledge</button>}
               </div>
             ))}
           </div>
@@ -68,7 +73,7 @@ export default function Dashboard() {
             </tr>))}</tbody>
         </table></div>
       </div>
-      <CctvModal camera={cam} onClose={() => setCam(null)} />
+      {canViewCameras && <CctvModal camera={cam} onClose={() => setCam(null)} />}
     </div>
   );
 }

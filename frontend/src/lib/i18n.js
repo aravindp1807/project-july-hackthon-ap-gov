@@ -1,6 +1,6 @@
 export const DICT = {
   en: {
-    app: 'GODAVARI SURAKSHA', dashboard: 'Dashboard', dispatch: 'Ambulance Routing', missing: 'Missing Persons', analytics: 'Analytics', admin: 'Admin',
+    app: 'GODAVARI SURAKSHA', dashboard: 'Dashboard', map: 'Live Map', elderMode: 'Elder Voice', suggestions: 'Suggestions', dispatch: 'Dispatch', missing: 'Missing', analytics: 'Analytics', admin: 'Admin',
     signOut: 'Sign out', login: 'Sign in', signUp: 'Create account', email: 'Email', password: 'Password', fullName: 'Full name',
     demoBanner: 'DEMO MODE – operational data (crowd, traffic, ambulances, alerts, cases) is simulated',
     totalGhats: 'Monitored ghats', pilgrims: 'Estimated pilgrims', criticalZones: 'Critical zones', activeAlerts: 'Active alerts',
@@ -20,7 +20,7 @@ export const DICT = {
     restricted: 'Restricted: authorised personnel only', lookup: 'Look up wristband', nfc: 'Scan NFC',
   },
   te: {
-    app: 'గోదావరి సురక్ష', dashboard: 'డాష్‌బోర్డ్', dispatch: 'అంబులెన్స్ రూటింగ్', missing: 'తప్పిపోయిన వ్యక్తులు', analytics: 'విశ్లేషణ', admin: 'నిర్వహణ',
+    app: 'గోదావరి సురక్ష', dashboard: 'డాష్‌బోర్డ్', map: 'లైవ్ మ్యాప్', elderMode: 'పెద్దల మోడ్ (వాయిస్)', suggestions: 'సూచనల పెట్టె', dispatch: 'అంబులెన్స్ రూటింగ్', missing: 'తప్పిపోయిన వ్యక్తులు', analytics: 'విశ్లేషణ', admin: 'నిర్వహణ',
     signOut: 'సైన్ అవుట్', login: 'సైన్ ఇన్', signUp: 'ఖాతా సృష్టించండి', email: 'ఈమెయిల్', password: 'పాస్‌వర్డ్', fullName: 'పూర్తి పేరు',
     demoBanner: 'డెమో మోడ్ – కార్యాచరణ డేటా అనుకరణ మాత్రమే',
     totalGhats: 'పర్యవేక్షిస్తున్న ఘాట్లు', pilgrims: 'అంచనా యాత్రికులు', criticalZones: 'క్రిటికల్ జోన్లు', activeAlerts: 'క్రియాశీల హెచ్చరికలు',

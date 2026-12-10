@@ -14,6 +14,9 @@ export function AuthProvider({ children }) {
   const signIn = async (username, password) => {
     try { const r = await api.post('/login', { username, password }); setSession(r.token, r.user); setUser(r.user); return null; } catch (e) { return e.message; }
   };
+  const signUp = async (username, password, name) => {
+    try { const r = await api.post('/register', { username, password, name }); setSession(r.token, r.user); setUser(r.user); return null; } catch (e) { return e.message; }
+  };
   const signOut = () => { setSession(''); setUser(null); };
-  return <Ctx.Provider value={{ user, authed: !!user, signIn, signOut }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, authed: !!user, signIn, signUp, signOut }}>{children}</Ctx.Provider>;
 }

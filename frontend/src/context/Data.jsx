@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { api } from '../lib/api.js';
 import { DEFAULT_TH } from '../lib/density.js';
 
-const NAMES = ['ghats', 'hospitals', 'facilities', 'ambulances', 'help_centres', 'emergency_incidents', 'notifications',
+const NAMES = ['ghats', 'hospitals', 'facilities', 'ambulances', 'help_centres', 'cameras', 'parking_blocks', 'emergency_incidents', 'notifications',
   'traffic_reports', 'missing_persons', 'found_persons', 'reunification_records'];
 const empty = Object.fromEntries(NAMES.map((k) => [k, []]));
 const Ctx = createContext(null);

@@ -4,6 +4,7 @@ import { useData } from '../context/Data.jsx';
 import { CSV_TEMPLATE, parseCsvGhats, parseGeoJsonGhats } from '../lib/geo.js';
 import { fetchOsmFacilities } from '../lib/osm.js';
 import MapView from '../components/MapView.jsx';
+import ElderAdmin from '../components/ElderAdmin.jsx';
 
 const blank = { name: '', name_te: '', lat: '', lon: '', area_sqm: '', capacity: '', source: 'manual', source_ref: '', verified: false };
 
@@ -165,13 +166,13 @@ function Users() {
         <p className="note">admin = everything · police = dispatch, missing/found, reunification, traffic · medical = dispatch, ambulances, hospitals · volunteer = register missing/found persons, view map.</p>
         <form className="grid-f" onSubmit={add}>
           <label>Username<input value={f.username} onChange={set('username')} required /></label><label>Full name<input value={f.name} onChange={set('name')} /></label>
-          <label>Role<select value={f.role} onChange={set('role')}>{['admin', 'police', 'medical', 'volunteer'].map((r) => <option key={r}>{r}</option>)}</select></label>
+          <label>Role<select value={f.role} onChange={set('role')}>{['admin', 'police', 'medical', 'volunteer', 'user'].map((r) => <option key={r}>{r}</option>)}</select></label>
           <label>Password<input type="password" value={f.password} onChange={set('password')} minLength={6} required /></label>
           <div className="row"><button className="primary">Add</button></div>
         </form>{msg && <p className="note">{msg}</p>}</div>
       <div className="card"><p className="note">Change the sample passwords before a real deployment.</p><table><thead><tr><th>User</th><th>Name</th><th>Role</th><th /></tr></thead><tbody>
         {list.map((u) => <tr key={u.username}><td>{u.username}</td><td>{u.name}</td>
-          <td><select value={u.role} onChange={(e) => role(u.username, e.target.value)}>{['admin', 'police', 'medical', 'volunteer'].map((r) => <option key={r}>{r}</option>)}</select></td>
+          <td><select value={u.role} onChange={(e) => role(u.username, e.target.value)}>{['admin', 'police', 'medical', 'volunteer', 'user'].map((r) => <option key={r}>{r}</option>)}</select></td>
           <td><button onClick={() => pw(u.username)}>Password</button> <button onClick={() => del(u.username)}>✕</button></td></tr>)}</tbody></table></div>
     </div>
   );
@@ -302,7 +303,8 @@ function Parking() {
 
 export default function Admin() {
   const [tab, setTab] = useState('ghats');
-  const tabs = { ghats: Ghats, facilities: Facilities, cameras: Cameras, parking: Parking, ambulances: Ambulances, users: Users, settings: Settings };
+  const tabs = { ghats: Ghats, facilities: Facilities, cameras: Cameras, parking: Parking, elder_brain: ElderAdmin, ambulances: Ambulances, users: Users, settings: Settings };
+  const labels = { elder_brain: 'Elder Brain (MD & CSV)' };
   const T = tabs[tab];
-  return <div className="page"><div className="row wrap">{Object.keys(tabs).map((k) => <button key={k} className={tab === k ? 'primary' : ''} onClick={() => setTab(k)}>{k}</button>)}</div><T /></div>;
+  return <div className="page"><div className="row wrap">{Object.keys(tabs).map((k) => <button key={k} className={tab === k ? 'primary' : ''} onClick={() => setTab(k)}>{labels[k] || k}</button>)}</div><T /></div>;
 }

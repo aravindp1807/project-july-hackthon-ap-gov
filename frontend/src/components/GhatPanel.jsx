@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { supabase } from '../lib/supabase.js';
+import { api } from '../lib/api.js';
 import { LEVELS, fmt } from '../lib/density.js';
 import { useI18n } from '../context/I18n.jsx';
 
@@ -9,9 +9,9 @@ export default function GhatPanel({ ghat, thresholds }) {
   const [hist, setHist] = useState([]);
   useEffect(() => {
     if (!ghat) return;
-    const since = new Date(Date.now() - 24 * 3600e3).toISOString();
-    supabase.from('crowd_readings').select('recorded_at,density,estimated_people').eq('ghat_id', ghat.id).gte('recorded_at', since).order('recorded_at').limit(1000)
-      .then(({ data }) => setHist((data || []).map((r) => ({ ts: new Date(r.recorded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), density: +r.density, people: r.estimated_people }))));
+    api.get(`/crowd/${ghat.id}/history?hours=24`)
+      .then((data) => setHist((data || []).map((r) => ({ ts: new Date(r.recorded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), density: +r.density, people: r.estimated_people }))))
+      .catch(() => setHist([]));
   }, [ghat?.id, ghat?.last_reading_at]);
   if (!ghat) return <div className="card muted">Select a ghat on the map or table.</div>;
   const lv = LEVELS[ghat.current_level];
@@ -39,7 +39,7 @@ export default function GhatPanel({ ghat, thresholds }) {
             <ReferenceLine y={thresholds.moderate} stroke={LEVELS[2].color} strokeDasharray="4 4" />
             <ReferenceLine y={thresholds.high} stroke={LEVELS[3].color} strokeDasharray="4 4" />
             <ReferenceLine y={thresholds.critical} stroke={LEVELS[4].color} strokeDasharray="4 4" />
-            <Line type="monotone" dataKey="density" stroke="#1565c0" dot={false} strokeWidth={2} />
+            <Line type="monotone" dataKey="density" stroke="#0A6B3A" dot={false} strokeWidth={2} />
           </LineChart>
         </ResponsiveContainer>
       </div>

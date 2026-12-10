@@ -33,14 +33,14 @@ export default function Analytics() {
           <Bar dataKey="density">{ghatBars.map((g, i) => <Cell key={i} fill={LEVELS[g.level].color} />)}</Bar></BarChart></C>
         <div><select value={ghat} onChange={(e) => setGhat(e.target.value)}>{data.ghats.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
           <C title="Crowd density trend (72h, hourly avg)" h={210}><LineChart data={trend}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="t" minTickGap={30} /><YAxis /><Tooltip />
-            <Line dataKey="avg" stroke="#1565c0" dot={false} strokeWidth={2} /></LineChart></C></div>
+            <Line dataKey="avg" stroke="#0A6B3A" dot={false} strokeWidth={2} /></LineChart></C></div>
         <C title="Critical / high alert statistics (per day)"><BarChart data={Object.values(days)}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="day" /><YAxis allowDecimals={false} /><Tooltip /><Legend />
           <Bar dataKey="High" stackId="a" fill={LEVELS[3].color} /><Bar dataKey="Critical" stackId="a" fill={LEVELS[4].color} /></BarChart></C>
         <C title="Emergency response times (minutes)"><LineChart data={resp}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="day" /><YAxis /><Tooltip /><Legend />
-          <Line dataKey="dispatch" name="Report → dispatch" stroke="#f07f1a" strokeWidth={2} /><Line dataKey="arrival" name="Report → arrival" stroke="#d62d2d" strokeWidth={2} /></LineChart></C>
+          <Line dataKey="dispatch" name="Report → dispatch" stroke="#F2B632" strokeWidth={2} /><Line dataKey="arrival" name="Report → arrival" stroke="#d62d2d" strokeWidth={2} /></LineChart></C>
         <C title="Ambulance utilization"><BarChart data={d.util || []}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="call_sign" /><YAxis allowDecimals={false} /><Tooltip /><Legend />
-          <Bar dataKey="dispatches" fill="#1565c0" /><Bar dataKey="busy_minutes" name="busy minutes" fill="#00897b" /></BarChart></C>
-        <C title="Missing-person reports per day"><BarChart data={d.daily || []}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="day" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="reports" fill="#6a1b9a" /></BarChart></C>
+          <Bar dataKey="dispatches" fill="#0A6B3A" /><Bar dataKey="busy_minutes" name="busy minutes" fill="#4F6258" /></BarChart></C>
+        <C title="Missing-person reports per day"><BarChart data={d.daily || []}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="day" /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="reports" fill="#0A6B3A" /></BarChart></C>
       </div>
     </div>
   );

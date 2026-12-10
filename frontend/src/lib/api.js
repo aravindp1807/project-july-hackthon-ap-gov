@@ -18,9 +18,24 @@ async function call(method, path, body) {
   }
   return r.json();
 }
+async function callForm(path, formData) {
+  const r = await fetch('/api' + path, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + getKey() },
+    body: formData,
+  });
+  if (r.status === 401) { window.dispatchEvent(new Event('gs-unauthorized')); throw new Error('Please sign in again'); }
+  if (!r.ok) {
+    let m = r.statusText;
+    try { const j = await r.json(); m = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail); } catch {}
+    throw new Error(m);
+  }
+  return r.json();
+}
 export const api = {
   get: (p) => call('GET', p),
   post: (p, b) => call('POST', p, b),
+  postForm: (p, fd) => callForm(p, fd),
   patch: (p, b) => call('PATCH', p, b),
   put: (p, b) => call('PUT', p, b),
   del: (p) => call('DELETE', p),

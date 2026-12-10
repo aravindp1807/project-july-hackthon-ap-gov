@@ -25,11 +25,18 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, Response
+from fastapi import APIRouter, Body, Depends, FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from psycopg.types.json import Jsonb
 
 HERE = Path(__file__).parent
+import sys
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from elder_brain import (
+    ElderBrain, PLACE_COLS, SUGG_COLS,
+    SAMPLE_PLACES_CSV, SAMPLE_SUGGESTIONS_CSV, parse_csv_rows,
+)
 
 # ------------------------------------------------------------------ settings
 _env = HERE.parent / ".env"
@@ -264,9 +271,10 @@ def insert(c, doc, notify_=True):
 
 
 # ------------------------------------------------------------------ users, login, roles
-ROLES = ("admin", "police", "medical", "volunteer")
+ROLES = ("admin", "police", "medical", "volunteer", "user")
 SAMPLE_USERS = [("admin", "Admin User", "admin", "admin123"), ("police", "Police Officer", "police", "police123"),
-                ("medical", "Medical Officer", "medical", "medical123"), ("volunteer", "Volunteer", "volunteer", "volunteer123")]
+                ("medical", "Medical Officer", "medical", "medical123"), ("volunteer", "Volunteer", "volunteer", "volunteer123"),
+                ("user", "Basic User", "user", "user123")]
 
 
 def hash_pw(pw, salt=None):
@@ -322,7 +330,9 @@ def can_write(user, c, method):
 def seed_users():
     if not sql("select 1 from users limit 1"):
         for u, n, r, p in SAMPLE_USERS:
-            sql("insert into users values (%s,%s,%s,%s)", (u, n, r, hash_pw(p)))
+            sql("insert into users values (%s,%s,%s,%s) on conflict (username) do nothing", (u, n, r, hash_pw(p)))
+    elif SHOW_SAMPLE_LOGINS:
+        sql("insert into users values (%s,%s,%s,%s) on conflict (username) do nothing", ("user", "Basic User", "user", hash_pw("user123")))
 
 
 public = APIRouter(prefix="/api")  # no login needed
@@ -333,6 +343,20 @@ router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
 def config():
     return {"mode": MODE, "demo": DEMO,
             "sample_logins": [{"username": u, "password": p, "role": r} for u, _, r, p in SAMPLE_USERS] if SHOW_SAMPLE_LOGINS else []}
+
+
+@public.post("/register")
+def register_user(body: dict = Body(...)):
+    u = str(body.get("username", "")).strip().lower()
+    pw = str(body.get("password", ""))
+    name = str(body.get("name", "")).strip() or u
+    if not re.fullmatch(r"[a-z0-9_.-]{3,30}", u) or len(pw) < 6:
+        raise HTTPException(422, "username: 3-30 letters/digits; password: min 6 characters")
+    if sql("select 1 from users where username=%s", (u,)):
+        raise HTTPException(422, "That username already exists")
+    sql("insert into users values (%s,%s,%s,%s)", (u, name, "user", hash_pw(pw)))
+    payload = base64.urlsafe_b64encode(json.dumps({"u": u, "exp": int(time.time()) + 12 * 3600}).encode()).decode()
+    return {"token": payload + "." + sign(payload), "user": {"username": u, "name": name, "role": "user"}}
 
 
 @public.post("/login")
@@ -393,8 +417,8 @@ def users_del(username: str, user=Depends(current_user)):
 
 
 @router.get("/state")
-def state():
-    out = {c: listing(c) for c in COLLECTIONS if c != "wristbands"}
+def state(user=Depends(current_user)):
+    out = {c: ([] if c == "cameras" and user["role"] == "user" else listing(c)) for c in COLLECTIONS if c != "wristbands"}
     out["thresholds"] = thresholds()
     return out
 
@@ -441,9 +465,14 @@ def check(c):
 
 
 @router.get("/data/{c}")
-def list_(c: str):
+def list_(c: str, user=Depends(current_user)):
     check(c)
+    if c == "cameras" and user["role"] == "user":
+        raise HTTPException(403, "Your role (user) is not allowed to view cameras")
     return listing(c)
+
+
+MAP_SYNC_COLS = ("ghats", "hospitals", "facilities", "help_centres", "parking_blocks")
 
 
 @router.post("/data/{c}")
@@ -452,6 +481,8 @@ def create(c: str, body: Any = Body(...), user=Depends(current_user)):
     need(user, *[r for r in ROLES if can_write({"role": r}, c, "POST")])
     items = body if isinstance(body, list) else [body]
     out = [insert(c, validate(c, x)) for x in items]
+    if c in MAP_SYNC_COLS:
+        brain.sync_map_into_md()
     return out if isinstance(body, list) else out[0]
 
 
@@ -466,7 +497,10 @@ def patch(c: str, id_: str, body: dict = Body(...), user=Depends(current_user)):
         raise HTTPException(403, "'Reunited' can only be set through the verified confirmation step")
     body.pop("id", None)
     doc.update(body)
-    return save(c, validate(c, doc))
+    saved = save(c, validate(c, doc))
+    if c in MAP_SYNC_COLS:
+        brain.sync_map_into_md()
+    return saved
 
 
 @router.delete("/data/{c}/{id_}")
@@ -476,6 +510,8 @@ def delete(c: str, id_: str, user=Depends(current_user)):
     sql(f"delete from {c} where id=%s", (id_,))
     if c == "ghats":
         sql("delete from readings where ghat_id=%s", (id_,))
+    if c in MAP_SYNC_COLS:
+        brain.sync_map_into_md()
     return {"deleted": True}
 
 
@@ -739,12 +775,204 @@ def simulate():
 
 
 # ------------------------------------------------------------------ app
+def get_setting(key: str):
+    r = sql("select value from settings where key=%s", (key,))
+    return r[0][0] if r else None
+
+
+def set_setting(key: str, value: str):
+    sql("insert into settings values (%s, %s) on conflict (key) do update set value = excluded.value", (key, value))
+
+
+brain = ElderBrain(MODE, get_setting, set_setting, listing)
+
+
+@public.get("/elder/status")
+def elder_status():
+    cfg = brain.get_config()
+    return {
+        "sarvam_configured": bool(cfg["sarvam_api_key"]),
+        "qwen_configured": bool(cfg["qwen_api_url"]) or cfg["llm_mode"] == "local_hf",
+        "qwen_model": cfg["qwen_model"],
+        "tts_enabled": cfg["tts_enabled"],
+    }
+
+
+@public.post("/elder/ask")
+async def elder_ask(
+    audio: UploadFile | None = File(default=None),
+    text: str | None = Form(default=None),
+    lang: str = Form(default="auto"),
+    lat: float | None = Form(default=None),
+    lon: float | None = Form(default=None),
+    speak: bool = Form(default=True),
+):
+    audio_bytes = await audio.read() if audio is not None else None
+    user_loc = (lat, lon) if (lat is not None and lon is not None) else None
+    try:
+        return brain.run_pipeline(
+            audio_bytes=audio_bytes,
+            audio_filename=audio.filename if audio else "voice.webm",
+            text=text,
+            lang_pref=lang,
+            user_loc=user_loc,
+            speak=speak,
+        )
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(500, f"Voice assistant error: {e}")
+
+
+@public.post("/elder/tts")
+def elder_tts(body: dict = Body(...)):
+    cfg = brain.get_config()
+    audio_b64 = brain.sarvam_tts(str(body.get("text", "")), str(body.get("lang", "en-IN")), cfg["sarvam_api_key"], cfg["tts_speaker"])
+    return {"audio_base64": audio_b64}
+
+
+@router.get("/elder/admin")
+def elder_admin_get(user=Depends(current_user)):
+    need(user, "admin")
+    md = brain.get_md()
+    places_csv = brain.get_places_csv()
+    sugg_csv = brain.get_suggestions_csv()
+    return {
+        "md": md,
+        "places_csv": places_csv,
+        "suggestions_csv": sugg_csv,
+        "places": parse_csv_rows(places_csv, PLACE_COLS),
+        "suggestions": parse_csv_rows(sugg_csv, SUGG_COLS),
+        "config": brain.public_config(brain.get_config()),
+        "sample_places_csv": SAMPLE_PLACES_CSV,
+        "sample_suggestions_csv": SAMPLE_SUGGESTIONS_CSV,
+    }
+
+
+@router.put("/elder/admin/md")
+def elder_admin_md(body: dict = Body(...), user=Depends(current_user)):
+    need(user, "admin")
+    md = brain.set_md(str(body.get("md", "")))
+    brain.refresh_index(force=True)
+    return {"ok": True, "md": md}
+
+
+@router.post("/elder/admin/upload-md")
+async def elder_admin_upload_md(
+    file: UploadFile = File(...),
+    mode: str = Form(default="replace"),
+    user=Depends(current_user),
+):
+    need(user, "admin")
+    raw = (await file.read()).decode("utf-8", errors="replace")
+    if mode == "append":
+        cur = brain.get_md().rstrip()
+        raw = (cur + "\n\n" + raw.lstrip()) if cur else raw
+    md = brain.set_md(raw)
+    brain.refresh_index(force=True)
+    return {"ok": True, "md": md}
+
+
+@router.post("/elder/admin/sync-map")
+def elder_admin_sync_map(user=Depends(current_user)):
+    need(user, "admin")
+    md = brain.sync_map_into_md()
+    brain.refresh_index(force=True)
+    return {"ok": True, "md": md}
+
+
+@router.post("/elder/admin/upload-csv")
+async def elder_admin_upload_csv(
+    file: UploadFile = File(...),
+    kind: str = Form(default="places"),
+    user=Depends(current_user),
+):
+    need(user, "admin")
+    raw = (await file.read()).decode("utf-8-sig", errors="replace")
+    if kind == "suggestions":
+        rows_ = brain.set_suggestions_csv(raw, sync_md=True)
+    else:
+        rows_ = brain.set_places_csv(raw, sync_md=True)
+    brain.refresh_index(force=True)
+    return {"ok": True, "count": len(rows_), "rows": rows_, "md": brain.get_md()}
+
+
+@router.put("/elder/admin/csv")
+def elder_admin_put_csv(body: dict = Body(...), user=Depends(current_user)):
+    need(user, "admin")
+    kind = body.get("kind", "places")
+    raw = str(body.get("csv", ""))
+    rows_ = brain.set_suggestions_csv(raw, sync_md=True) if kind == "suggestions" else brain.set_places_csv(raw, sync_md=True)
+    brain.refresh_index(force=True)
+    return {"ok": True, "count": len(rows_), "rows": rows_, "md": brain.get_md()}
+
+
+@router.post("/elder/admin/suggestion")
+def elder_admin_add_suggestion(body: dict = Body(...), user=Depends(current_user)):
+    need(user, "admin")
+    rows_ = brain.add_suggestion(str(body.get("text", "")), str(body.get("place_id", "")), str(body.get("status", "approved")))
+    brain.refresh_index(force=True)
+    return {"ok": True, "rows": rows_, "md": brain.get_md()}
+
+
+@router.patch("/elder/admin/suggestion/{idx}")
+def elder_admin_update_suggestion(idx: int, body: dict = Body(...), user=Depends(current_user)):
+    need(user, "admin")
+    status = str(body.get("status", "approved")).strip().lower()
+    if status not in ("pending", "approved", "rejected"):
+        raise HTTPException(422, "status must be pending, approved, or rejected")
+    try:
+        rows_ = brain.update_suggestion_status(idx, status)
+    except IndexError:
+        raise HTTPException(404, "Suggestion not found")
+    brain.refresh_index(force=True)
+    return {"ok": True, "rows": rows_, "md": brain.get_md()}
+
+
+@router.delete("/elder/admin/suggestion/{idx}")
+def elder_admin_delete_suggestion(idx: int, user=Depends(current_user)):
+    need(user, "admin")
+    try:
+        rows_ = brain.delete_suggestion(idx)
+    except IndexError:
+        raise HTTPException(404, "Suggestion not found")
+    brain.refresh_index(force=True)
+    return {"ok": True, "rows": rows_, "md": brain.get_md()}
+
+
+@router.get("/suggestions")
+def user_suggestions_list():
+    places = [{"id": p["id"], "name": p["name"], "category": p["category"]} for p in parse_csv_rows(brain.get_places_csv(), PLACE_COLS)]
+    suggs = [{"idx": i, **s} for i, s in enumerate(parse_csv_rows(brain.get_suggestions_csv(), SUGG_COLS))]
+    return {"places": places, "suggestions": list(reversed(suggs))}
+
+
+@router.post("/suggestions")
+def user_suggestions_submit(body: dict = Body(...), user=Depends(current_user)):
+    text = str(body.get("text", "")).strip()
+    if len(text) < 3:
+        raise HTTPException(422, "Please write a suggestion (at least 3 characters)")
+    place_id = str(body.get("place_id", "")).strip()
+    status = "approved" if user["role"] == "admin" else "pending"
+    rows_ = brain.add_suggestion(text, place_id, status=status)
+    brain.refresh_index(force=True)
+    return {"ok": True, "status": status, "count": len(rows_)}
+
+
+@router.put("/elder/admin/config")
+def elder_admin_config(body: dict = Body(...), user=Depends(current_user)):
+    need(user, "admin")
+    return {"ok": True, "config": brain.save_config(body)}
+
+
 @asynccontextmanager
 async def lifespan(_):
     seed_users()
     if DEMO:
         seed_if_empty()
         threading.Thread(target=simulate, daemon=True).start()
+    brain.ensure_initialized()
+    brain.refresh_index()
     print(f"\n  GODAVARI SURAKSHA  |  DATA_MODE={MODE}  |  http://localhost:8000\n")
     yield
 

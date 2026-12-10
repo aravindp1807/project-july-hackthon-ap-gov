@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, safe } from '../lib/api.js';
 import { useData } from '../context/Data.jsx';
 import { cumulative, haversine, nearest, pointAt } from '../lib/geo.js';
+import { getSavedLocation, saveLocation } from '../lib/location.js';
 import { driveRoute, walkRoute } from '../lib/routing.js';
 import { TRAFFIC, activeReports, analyseRoute, fmtDist, fmtDur } from '../lib/traffic.js';
 import MapView from '../components/MapView.jsx';
@@ -49,7 +50,7 @@ export default function Dispatch() {
       const res = await Promise.all(avail.map(async (a) => {
         try {
           const [r] = await driveRoute(a, em, false);
-          const an = analyseRoute(r.coords, r.duration, reports);
+          const an = analyseRoute(r.coords, r.duration, reports, data.ghats);
           return { amb: a, distance: r.distance, eta: an.adjDuration, blocked: an.blocked, estimated: false };
         } catch { const e = est(a, em, a.kind === 'bike' ? 30 : 25); return { amb: a, distance: e.distance, eta: e.duration, estimated: true }; }
       }));
@@ -76,7 +77,7 @@ export default function Dispatch() {
     (async () => {
       setBusy('Calculating road routes…');
       try {
-        const build = (rs) => rs.map((r, i) => ({ ...r, ...analyseRoute(r.coords, r.duration, reports), id: i }));
+        const build = (rs) => rs.map((r, i) => ({ ...r, ...analyseRoute(r.coords, r.duration, reports, data.ghats), id: i }));
         const [s, d] = await Promise.all([driveRoute(amb, em), driveRoute(em, dest)]);
         if (dead) return;
         const S = build(s), D = build(d);
@@ -96,6 +97,31 @@ export default function Dispatch() {
     ...alts.scene.map((r, i) => ({ ...r, selected: i === pick.scene, label: `To scene #${i + 1}`, demo: trafficDemo, onClick: () => setPick((p) => ({ ...p, scene: i })) })),
     ...alts.dest.map((r, i) => ({ ...r, selected: i === pick.dest, label: `To hospital #${i + 1}`, demo: trafficDemo, onClick: () => setPick((p) => ({ ...p, dest: i })) })),
   ];
+
+  const useDeviceEmergency = () => {
+    const applyLoc = (p) => {
+      setEm(p);
+      setIncId(null);
+      setAmbId('');
+      setAlts({ scene: [], dest: [] });
+      setDestId('');
+      setFit((x) => x + 1);
+      setMsg('Emergency set to your device location.');
+    };
+    const saved = getSavedLocation();
+    if (saved) applyLoc({ lat: saved.lat, lon: saved.lon });
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => {
+        const next = { lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy || 30 };
+        saveLocation(next);
+        applyLoc({ lat: next.lat, lon: next.lon });
+      },
+      (err) => {
+        if (!saved) setMsg(err?.code === 1 ? 'Location permission denied.' : 'Unable to get device location.');
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+    );
+  };
 
   const onMapClick = async (p) => {
     if (!canWrite) return;
@@ -184,7 +210,10 @@ export default function Dispatch() {
           <div className="card">
             <h3>Emergency</h3>
             {!canWrite && <p className="err">Read-only: your role cannot dispatch.</p>}
-            <p>{em ? `Location: ${em.lat.toFixed(5)}, ${em.lon.toFixed(5)}` : 'Click the map to select the emergency location.'}</p>
+            <div className="row wrap" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+              <span style={{ fontSize: 13 }}>{em ? `Location: ${em.lat.toFixed(5)}, ${em.lon.toFixed(5)}` : 'Click map or use device GPS.'}</span>
+              <button type="button" onClick={useDeviceEmergency}>📍 Use My Device Location</button>
+            </div>
             {canWrite && <label className="inline"><input type="checkbox" checked={closeMode} onChange={(e) => setCloseMode(e.target.checked)} /> Mark road closure mode (click map)</label>}
             <div className="row">
               <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>

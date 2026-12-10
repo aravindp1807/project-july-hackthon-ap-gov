@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/Auth.jsx';
 import { DataProvider } from './context/Data.jsx';
 import { I18nProvider } from './context/I18n.jsx';
@@ -10,19 +10,33 @@ import Dispatch from './pages/Dispatch.jsx';
 import Missing from './pages/Missing.jsx';
 import Analytics from './pages/Analytics.jsx';
 import Admin from './pages/Admin.jsx';
+import ElderMode from './pages/ElderMode.jsx';
+import Suggestions from './pages/Suggestions.jsx';
 import './lib/heat.js';
 
 function Guard({ config }) {
   const { authed, user } = useAuth();
-  if (!authed) return <Login config={config} />;
+  const nav = useNavigate();
+  if (!authed) {
+    return (
+      <Routes>
+        <Route path="/elder" element={<ElderMode onExit={() => nav('/')} />} />
+        <Route path="*" element={<Login config={config} />} />
+      </Routes>
+    );
+  }
+  const isBasicUser = user.role === 'user';
   const only = (el, ...roles) => (roles.includes(user.role) ? el : <Navigate to="/" />);
   return (
     <DataProvider config={config}>
       <Routes>
+        <Route path="/elder" element={<ElderMode onExit={() => nav('/')} />} />
         <Route element={<Layout />}>
-          <Route index element={<Dashboard />} />
+          <Route index element={isBasicUser ? <Suggestions /> : <Dashboard />} />
+          <Route path="map" element={<Dashboard />} />
+          <Route path="suggestions" element={<Suggestions />} />
           <Route path="dispatch" element={only(<Dispatch />, 'admin', 'police', 'medical')} />
-          <Route path="missing" element={<Missing />} />
+          <Route path="missing" element={only(<Missing />, 'admin', 'police', 'medical', 'volunteer')} />
           <Route path="analytics" element={only(<Analytics />, 'admin', 'police', 'medical')} />
           <Route path="admin" element={only(<Admin />, 'admin')} />
           <Route path="*" element={<Navigate to="/" />} />

@@ -28,6 +28,13 @@ services:
       SECRET_KEY: ${SECRET_KEY:-change-me}
       SHOW_SAMPLE_LOGINS: ${SHOW_SAMPLE_LOGINS:-true}
       INGEST_KEY: ${INGEST_KEY:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      QWEN_API_URL: ${QWEN_API_URL:-}
+      QWEN_MODEL: ${QWEN_MODEL:-Qwen/Qwen3-4B-Instruct-2507}
+      QWEN_API_KEY: ${QWEN_API_KEY:-}
+      LLM_MODE: ${LLM_MODE:-auto}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports: ["${APP_PORT:-8088}:8000"]
 
 volumes:

@@ -1,6 +1,6 @@
 import { api } from '../lib/api.js';
 
-export default function ParkingPanel({ blocks = [], onReload }) {
+export default function ParkingPanel({ blocks = [], onReload, canEdit = false }) {
   const total = blocks.reduce((s, b) => s + (b.total_slots || 0), 0);
   const occupied = blocks.reduce((s, b) => s + (b.occupied_slots || 0), 0);
   const available = Math.max(0, total - occupied);
@@ -39,10 +39,12 @@ export default function ParkingPanel({ blocks = [], onReload }) {
                     {' · '}{occ}/{tot} occupied ({pct}%)
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  <button onClick={() => adjust(b, -1)} title="Vehicle left">-1</button>
-                  <button className="primary" onClick={() => adjust(b, 1)} title="Vehicle parked">+1</button>
-                </div>
+                {canEdit && (
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button onClick={() => adjust(b, -1)} title="Vehicle left">-1</button>
+                    <button className="primary" onClick={() => adjust(b, 1)} title="Vehicle parked">+1</button>
+                  </div>
+                )}
               </div>
               <div style={{ height: 6, background: '#e5e7eb', borderRadius: 4, overflow: 'hidden' }}>
                 <div style={{ width: `${pct}%`, height: '100%', background: col }} />
