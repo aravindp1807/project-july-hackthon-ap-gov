@@ -50,8 +50,14 @@ MODE = os.getenv("DATA_MODE", "demo").strip().lower()
 if MODE not in ("demo", "real"):
     raise SystemExit("DATA_MODE must be 'demo' or 'real' (see .env)")
 DEMO = MODE == "demo"
-DATABASE_URL = os.getenv("DATABASE_URL") or "postgresql://gs:{}@localhost:{}/godavari".format(
-    os.getenv("POSTGRES_PASSWORD", "gs_pass"), os.getenv("DB_PORT", "54329"))
+DATABASE_URL = (
+    os.getenv("POSTGRES_URL_NON_POOLING")
+    or os.getenv("DATABASE_URL")
+    or os.getenv("POSTGRES_URL")
+    or "postgresql://gs:{}@localhost:{}/godavari".format(
+        os.getenv("POSTGRES_PASSWORD", "gs_pass"), os.getenv("DB_PORT", "54329")
+    )
+)
 SECRET = os.getenv("SECRET_KEY") or secrets.token_hex(32)  # signs login tokens (set it so logins survive restarts)
 INGEST_KEY = os.getenv("INGEST_KEY", "")                    # optional key for CCTV/sensor processors
 SHOW_SAMPLE_LOGINS = os.getenv("SHOW_SAMPLE_LOGINS", "true").lower() == "true"
@@ -71,16 +77,17 @@ NEWEST = {  # collection -> (sort field, max rows)
 
 
 def connect():
-    for _ in range(60):  # Postgres may still be starting
+    tries = 6 if (os.getenv("VERCEL") or os.getenv("PORT") == "80") else 60
+    for _ in range(tries):  # Postgres may still be starting
         try:
-            c = psycopg.connect(DATABASE_URL, autocommit=True)
+            c = psycopg.connect(DATABASE_URL, autocommit=True, connect_timeout=5)
             c.execute(f"create schema if not exists {MODE}")
             c.execute(f"set search_path to {MODE}")
             return c
         except psycopg.OperationalError as e:
             print("waiting for the database...", str(e).strip()[:80])
             time.sleep(2)
-    raise SystemExit("Cannot reach PostgreSQL. Check DATABASE_URL / DB_PORT in .env and that the db container is running.")
+    raise SystemExit("Cannot reach PostgreSQL. Set DATABASE_URL (e.g. Neon/Supabase) in environment variables.")
 
 
 db = connect()
