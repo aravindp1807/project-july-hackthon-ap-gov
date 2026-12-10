@@ -32,8 +32,21 @@ import numpy as np
 import requests
 from rank_bm25 import BM25Okapi
 
-DATA_DIR = Path(__file__).parent / "data"
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+def _resolve_data_dir() -> Path:
+    candidates = [Path(tempfile.gettempdir()) / "godavari_data"] if os.getenv("VERCEL") else [
+        Path(__file__).parent / "data",
+        Path(tempfile.gettempdir()) / "godavari_data",
+    ]
+    for path in candidates:
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+            return path
+        except OSError:
+            continue
+    return Path(tempfile.gettempdir())
+
+
+DATA_DIR = _resolve_data_dir()
 
 STT_URL = "https://api.sarvam.ai/speech-to-text"
 TR_URL = "https://api.sarvam.ai/translate"
