@@ -111,6 +111,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri);box
 
 .grid2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);gap:16px}
 .grid2.even{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+.grid2.dash-bottom{grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr);align-items:start}
+.alerts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;max-height:420px;overflow:auto;padding-right:2px}
+.alert-tile{
+  border:1px solid var(--line);border-left:4px solid var(--gold);background:var(--bg);
+  padding:11px 12px;border-radius:12px;display:flex;flex-direction:column;gap:6px
+}
+.alert-tile-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .side{display:flex;flex-direction:column;gap:14px;min-width:0}
 .mapbox{height:64vh;min-height:440px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
 .mapbox.tall{height:calc(100vh - 100px);position:sticky;top:76px}
@@ -494,7 +501,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:1
   .ap-hero-visual{padding:44px}
   .ap-hero-emblem{width:170px;height:170px}
   .topbar{padding:10px 14px}
-  .grid2{grid-template-columns:1fr}.mapbox.tall{position:static;height:60vh}
+  .grid2,.grid2.dash-bottom{grid-template-columns:1fr}.mapbox.tall{position:static;height:60vh}
 }
 
 @media(prefers-reduced-motion:reduce){

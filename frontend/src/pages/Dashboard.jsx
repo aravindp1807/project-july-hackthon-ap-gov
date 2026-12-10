@@ -49,29 +49,49 @@ export default function Dashboard() {
           <GhatPanel ghat={ghat} thresholds={thresholds} />
           {canViewCameras && <CctvPanel cameras={data.cameras || []} onSelectCamera={setCam} />}
           <ParkingPanel blocks={data.parking_blocks || []} onReload={reload} canEdit={canEditParking} />
-          <div className="card">
-            <h3>{t('activeAlerts')}</h3>
-            {alerts.length === 0 && <p className="muted">No active alerts.</p>}
+        </div>
+      </div>
+      <div className="grid2 dash-bottom">
+        <div className="card">
+          <h3>Ghat-wise crowd statistics</h3>
+          <div className="tablewrap"><table>
+            <thead><tr><th>Ghat</th><th>Crowd</th><th>Area m²</th><th>/m²</th><th>Capacity</th><th>Entry</th><th>Exit</th><th>Level</th></tr></thead>
+            <tbody>{[...g].sort((a, b) => b.current_density - a.current_density).map((x) => (
+              <tr key={x.id} onClick={() => setSel(x.id)} className={x.id === sel ? 'sel' : ''}>
+                <td>{x.name}{!x.verified && ' ⚠'}</td><td>{fmt(x.current_people)}</td><td>{fmt(x.area_sqm)}</td><td>{fmt(x.current_density, 2)}</td>
+                <td>{fmt(x.capacity)}</td><td>{fmt(x.entry_flow)}</td><td>{fmt(x.exit_flow)}</td>
+                <td><span className="chip" style={{ background: LEVELS[x.current_level].color }}>{t(LEVELS[x.current_level].name)}</span></td>
+              </tr>))}</tbody>
+          </table></div>
+        </div>
+        <div className="card">
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+            <h3 style={{ margin: 0 }}>{t('activeAlerts')}</h3>
+            <span className={`tag ${alerts.length ? 'warn' : 'ok'}`}>{alerts.length} active</span>
+          </div>
+          {alerts.length === 0 && <p className="muted">No active alerts.</p>}
+          <div className="alerts-grid">
             {alerts.map((n) => (
-              <div key={n.id} className="alert" style={{ borderLeftColor: LEVELS[n.level]?.color }}>
-                <b>{n.title}</b>{n.is_demo && <span className="tag demo">DEMO</span>}<br /><small>{n.body} · {new Date(n.created_at).toLocaleTimeString()}</small>
-                {canAck && <button onClick={() => ack(n.id)}>Acknowledge</button>}
+              <div key={n.id} className="alert-tile" style={{ borderLeftColor: LEVELS[n.level]?.color || 'var(--gold)' }}>
+                <div className="alert-tile-top">
+                  <div>
+                    <b>{n.title}</b>
+                    {n.is_demo && <span className="tag demo">DEMO</span>}
+                  </div>
+                  <span className="chip" style={{ background: LEVELS[n.level]?.color || 'var(--mut)' }}>
+                    {LEVELS[n.level]?.name ? t(LEVELS[n.level].name) : `L${n.level || 1}`}
+                  </span>
+                </div>
+                <small className="muted">{n.body} · {new Date(n.created_at).toLocaleTimeString()}</small>
+                {canAck && (
+                  <div style={{ marginTop: 'auto', paddingTop: 4 }}>
+                    <button type="button" onClick={() => ack(n.id)}>Acknowledge</button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
         </div>
-      </div>
-      <div className="card">
-        <h3>Ghat-wise crowd statistics</h3>
-        <div className="tablewrap"><table>
-          <thead><tr><th>Ghat</th><th>Crowd</th><th>Area m²</th><th>/m²</th><th>Capacity</th><th>Entry</th><th>Exit</th><th>Level</th></tr></thead>
-          <tbody>{[...g].sort((a, b) => b.current_density - a.current_density).map((x) => (
-            <tr key={x.id} onClick={() => setSel(x.id)} className={x.id === sel ? 'sel' : ''}>
-              <td>{x.name}{!x.verified && ' ⚠'}</td><td>{fmt(x.current_people)}</td><td>{fmt(x.area_sqm)}</td><td>{fmt(x.current_density, 2)}</td>
-              <td>{fmt(x.capacity)}</td><td>{fmt(x.entry_flow)}</td><td>{fmt(x.exit_flow)}</td>
-              <td><span className="chip" style={{ background: LEVELS[x.current_level].color }}>{t(LEVELS[x.current_level].name)}</span></td>
-            </tr>))}</tbody>
-        </table></div>
       </div>
       {canViewCameras && <CctvModal camera={cam} onClose={() => setCam(null)} />}
     </div>
